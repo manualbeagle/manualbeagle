@@ -7,6 +7,15 @@ anything may change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **The nightly live run shrugs off a site that was down for a moment:** a case that fails or errors is tried
+  once more two minutes after the rest (`adapters test --recheck SECONDS`; a blocked case never is), and a case
+  counts as broken, failing the run and opening the `live-adapters` issue, only when it also broke in the
+  previous scheduled run (`adapters report --previous FILE`). The report lists the others under *Watching*, and
+  the cases that passed on the second try, so a flaky site stays visible. `adapters test --json` gains
+  `first_try`.
+
 ## [0.2.0] - 2026-11-22
 
 ### Added

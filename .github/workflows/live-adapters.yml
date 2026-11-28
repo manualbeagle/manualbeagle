@@ -6,11 +6,17 @@ name: Live adapters
 #   on Mondays only (the second cron line); each job's `if` picks the line that applies.
 # - The run's page shows the live scoreboard (docs/brands.md with a Live column) and a report of what broke; the
 #   JSON results, the log and both Markdown files are kept as the run's artifact for 30 days.
+# - Two guards keep a site that was down for a moment from failing the run or opening an issue: a case that
+#   fails or errors is tried once more two minutes after the rest (`--recheck`), and a case counts as broken
+#   only when it also broke in the previous scheduled run (`report --previous`). The others are listed in the
+#   report as watched or as passed on the second try. With no previous results to compare with, every broken
+#   case counts.
 # - A scheduled run keeps one issue labelled `live-adapters` current: opened when something breaks, its text
-#   replaced and a comment added each night it stays broken, closed when every case passes again. A manual run
+#   replaced and a comment added each night it stays broken, closed when nothing counts as broken. A manual run
 #   touches the issue only when asked to (the `report` input).
 # - Requests follow the project's fetching rules like any lookup: one at a time per site, with a delay, and
-#   nothing that crawls. A site that blocks the runner shows as ✗ blocked; nothing tries to get around it.
+#   nothing that crawls. A site that blocks the runner shows as ✗ blocked and is never tried again in the run;
+#   nothing tries to get around it.
 
 on:
   schedule:
@@ -41,6 +47,9 @@ jobs:
       || (github.event.schedule == '17 9 * * 1' && github.event.repository.private)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read # the previous run's results
     outputs:
       broken: ${{ steps.report.outputs.broken }}
     steps:
@@ -57,7 +66,24 @@ jobs:
           ADAPTERS: ${{ github.event.inputs.adapters }}
         run: |
           # shellcheck disable=SC2086 # split on purpose
-          manualbeagle adapters test --live --json live.json $ADAPTERS | tee live.txt
+          manualbeagle adapters test --live --recheck 120 --json live.json $ADAPTERS | tee live.txt
+        continue-on-error: true
+      - name: The previous run's results
+        # The latest finished scheduled run on the default branch (this one is still running, so it isn't
+        # listed). Skipped runs have no results; if the download fails, every broken case counts.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          id=$(gh run list --workflow live-adapters.yml --event schedule --branch "$BRANCH" --status completed \
+            --limit 10 --json databaseId,conclusion \
+            --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].databaseId // empty')
+          if [ -n "$id" ] && gh run download "$id" --name live-adapters --dir previous && [ -f previous/live.json ]; then
+            echo "✓ comparing with run $id"
+          else
+            echo "▲ no previous results: every broken case counts"
+          fi
         continue-on-error: true
       - name: Live scoreboard
         run: manualbeagle adapters scoreboard --live live.json --write live-brands.md
@@ -67,8 +93,16 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set +e
-          manualbeagle adapters report live.json --run-url "$RUN_URL" --write report.md
-          python -c "import json; r = json.load(open('live.json', encoding='utf-8')); print('broken=' + str(sum(x['status'] in ('fail', 'error', 'blocked') for x in r)))" >> "$GITHUB_OUTPUT"
+          previous=()
+          if [ -f previous/live.json ]; then previous=(--previous previous/live.json); fi
+          manualbeagle adapters report live.json "${previous[@]}" --run-url "$RUN_URL" --write report.md
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          from pathlib import Path
+          from manualbeagle.scoreboard import breakage, load_results
+          before = Path("previous/live.json")
+          _, broken = breakage(load_results("live.json"), previous=load_results(before) if before.exists() else None)
+          print(f"broken={broken}")
+          EOF
           exit 0
       - name: Summary
         run: |
@@ -94,7 +128,7 @@ jobs:
           BROKEN: ${{ steps.report.outputs.broken }}
         run: |
           if [ "${BROKEN:-1}" != "0" ]; then echo "✗ $BROKEN broken case(s): see the summary"; exit 1; fi
-          echo "✓ every case that ran passed"
+          echo "✓ nothing counts as broken (the summary lists any case being watched)"
 
   issue:
     name: Keep the live-adapters issue current
@@ -131,7 +165,7 @@ jobs:
               gh issue create --title "Live adapters: $BROKEN case(s) broken" --label "$label" --body-file report.md
             fi
           elif [ -n "$num" ]; then
-            gh issue comment "$num" --body "✓ $today: every case that ran passed ([run]($RUN_URL)). Closing."
+            gh issue comment "$num" --body "✓ $today: nothing counts as broken ([run]($RUN_URL)). Closing."
             gh issue close "$num"
           else
             echo "✓ nothing broken and no open issue"

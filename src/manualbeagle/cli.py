@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 from . import __version__
@@ -99,31 +100,48 @@ def cmd_adapters_list(args: argparse.Namespace, cfg: Config) -> int:
 
 
 def cmd_adapters_test(args: argparse.Namespace, cfg: Config) -> int:
-    """`manualbeagle adapters test [IDS]`: run test cases offline (default), live, or live while recording."""
-    from .testing import FIXTURES, run_case
+    """`manualbeagle adapters test [IDS]`: run test cases offline (default), live, or live while recording.
+
+    With `--recheck SECONDS` in a live or recording run, every case that failed or errored is run once more
+    after that pause (never a blocked one), and its second try is the result.
+    """
+    from . import testing
 
     reg = _registry(cfg)
     ids = args.ids or [a.id for a in reg]
     mode = "record" if args.record else ("live" if args.live else "replay")
-    fixtures = Path(args.fixtures) if args.fixtures else FIXTURES
-    failed = 0
-    results = []
+    fixtures = Path(args.fixtures) if args.fixtures else testing.FIXTURES
+    opts = {"mode": mode, "fixtures": fixtures, "delay": cfg.delay, "check_text": args.check_text}
+
+    def show(r: testing.CaseResult) -> None:
+        line = f"{r.glyph} {r.status:<10} {r.adapter:<20} {r.model:<22} {r.message}"
+        if r.first_try:
+            line += f" (first try: {r.first_try['status']})"
+        _out(line)
+        if args.verbose and r.status != "pass":
+            for c in r.top:
+                _out(f"      {c.score:4.0f} {c.kind.value if c.kind else '?':<16} {c.title[:50]}  {c.url}")
+
+    runs = []
     for aid in ids:
         a = reg.get(aid)
         for case in a.spec.tests:
-            r = run_case(a, case, mode=mode, fixtures=fixtures, delay=cfg.delay, check_text=args.check_text)
-            results.append(r.as_dict())
-            _out(f"{r.glyph} {r.status:<10} {aid:<20} {case.model:<22} {r.message}")
-            if args.verbose and r.status != "pass":
-                for c in r.top:
-                    _out(
-                        f"      {c.score:4.0f} {c.kind.value if c.kind else '?':<16} {c.title[:50]}  {c.url}"
-                    )
-            if r.status in ("fail", "error"):
-                failed += 1
+            r = testing.run_case(a, case, **opts)
+            show(r)
+            runs.append((a, case, r))
+    again = [i for i, (_, _, r) in enumerate(runs) if r.status in testing.RECHECK]
+    if args.recheck is not None and mode != "replay" and again:
+        _out(f"⟳ {len(again)} case(s) failed or errored; trying each once more in {args.recheck:g}s")
+        time.sleep(args.recheck)
+        for i in again:
+            a, case, first = runs[i]
+            r = testing.second_try(a, case, first, **opts)
+            show(r)
+            runs[i] = (a, case, r)
     if args.json:
+        results = [r.as_dict() for _, _, r in runs]
         Path(args.json).write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
-    return 1 if failed else 0
+    return 1 if any(r.status in ("fail", "error") for _, _, r in runs) else 0
 
 
 def cmd_scoreboard(args: argparse.Namespace, cfg: Config) -> int:
@@ -141,10 +159,16 @@ def cmd_scoreboard(args: argparse.Namespace, cfg: Config) -> int:
 
 
 def cmd_adapters_report(args: argparse.Namespace, cfg: Config) -> int:
-    """`manualbeagle adapters report RESULTS`: the Markdown breakage report of a live run; exit 1 if any broke."""
+    """`manualbeagle adapters report RESULTS`: the Markdown breakage report of a live run; exit 1 if any broke.
+
+    With `--previous FILE`, only a case that broke in both runs counts; the others are listed as watched.
+    """
     from .scoreboard import breakage, load_results
 
-    text, broken = breakage(load_results(args.results), _registry(cfg), run_url=args.run_url or "")
+    previous = load_results(args.previous) if args.previous else None
+    text, broken = breakage(
+        load_results(args.results), _registry(cfg), run_url=args.run_url or "", previous=previous
+    )
     if args.write:
         Path(args.write).write_bytes(text.encode("utf-8"))
         _out(f"{'✗' if broken else '✓'} {broken} broken; wrote {args.write}")
@@ -688,6 +712,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     at.add_argument("--fixtures", help="fixtures folder (default: the repo's tests/fixtures)")
     at.add_argument("--json", metavar="FILE", help="also write every case's result here, as JSON")
+    at.add_argument(
+        "--recheck",
+        type=float,
+        metavar="SECONDS",
+        help="live: after the run, wait SECONDS and try each failed or errored case once more (never a blocked one)",
+    )
     at.add_argument("-v", "--verbose", action="store_true")
     at.set_defaults(func=cmd_adapters_test)
 
@@ -703,6 +733,11 @@ def build_parser() -> argparse.ArgumentParser:
     rp.add_argument("results", help="the JSON file from `adapters test --live --json FILE`")
     rp.add_argument("--write", help="write it to this file")
     rp.add_argument("--run-url", help="a link to the run, for the report's first line")
+    rp.add_argument(
+        "--previous",
+        metavar="FILE",
+        help="the run before's JSON: then a case counts as broken only if it broke in that run too",
+    )
     rp.set_defaults(func=cmd_adapters_report)
 
     ba = sub.add_parser("batch", help="find the best manual for every row of a YAML or CSV list")
