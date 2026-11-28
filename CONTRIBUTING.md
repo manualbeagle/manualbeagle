@@ -276,8 +276,8 @@ The full Python API is in [docs/adapters.md](docs/adapters.md#a-python-adapter).
 | `manualbeagle adapters test <id> --live -v` | One adapter's cases against the live site, without saving anything. |
 | `manualbeagle adapters test <id> --record -v` | Live, saving the fixtures. |
 | `manualbeagle adapters test <id> --live --check-text` | Live, downloading each hit to check its text. |
-| `manualbeagle adapters test --live --json live.json` | Every adapter live, with the results as JSON for the two commands below. |
-| `manualbeagle adapters report live.json` | What broke in that run, as Markdown. |
+| `manualbeagle adapters test --live --json live.json` | Every adapter live, with the results as JSON for the two commands below. Add `--recheck 120` to try each failed or errored case once more two minutes later. |
+| `manualbeagle adapters report live.json` | What broke in that run, as Markdown. With `--previous old.json`, only what broke in both runs counts. |
 | `manualbeagle adapters scoreboard --live live.json` | The brand table with a Live column. |
 
 The default test run never touches the network. A test that must (anything live) is marked `@pytest.mark.live`.
@@ -285,9 +285,11 @@ The default test run never touches the network. A test that must (anything live)
 ### When the nightly run says an adapter broke
 
 A GitHub Actions workflow runs every adapter's cases against the live sites each night, which is how we notice
-when a site changes. When a case breaks, the run opens (or updates) an issue labelled **live-adapters** listing
-each broken case, its status and the top results the adapter found instead; the issue closes itself once
-everything passes again. To pick one up:
+when a site changes. A case that fails is tried once more a couple of minutes later, and it counts as broken only
+if it also broke the night before, so a site that was down for a moment doesn't raise an alarm. When a case
+counts as broken, the run opens (or updates) an issue labelled **live-adapters** listing each broken case, its
+status and the top results the adapter found instead; the issue closes itself once nothing counts as broken. To
+pick one up:
 
 1. Comment on the issue that you're taking that brand, so two people don't fix the same one.
 2. Reproduce it: `manualbeagle adapters test <id> --live -v`. If it passes now, the site was only down for a

@@ -43,6 +43,8 @@ class CaseResult:
     top: list[Candidate] = field(default_factory=list)
 
     year: int | None = None
+    first_try: dict | None = None
+    """When this is a second try (`adapters test --recheck`): the first try's `status` and `message`."""
 
     @property
     def glyph(self) -> str:
@@ -62,6 +64,7 @@ class CaseResult:
             "year": self.year,
             "status": self.status,
             "message": self.message,
+            "first_try": self.first_try,
             "top": [
                 {
                     "score": round(c.score),
@@ -76,6 +79,31 @@ class CaseResult:
 
 GLYPHS = {"pass": "✓", "fail": "✗", "blocked": "✗", "skip": "–", "error": "!", "no-fixture": "?"}
 BROKEN = frozenset({"fail", "error", "blocked"})
+RECHECK = frozenset({"fail", "error"})
+"""Statuses a live run checks once more (`adapters test --recheck`): a site that was down for a moment, or
+answered with an empty page, usually passes a few minutes later. Never `blocked`: a site that refuses automated
+requests is left alone, not tried again."""
+
+
+def second_try(
+    adapter: Adapter,
+    case: TestCase,
+    first: CaseResult,
+    mode: str = "live",
+    fixtures: Path = FIXTURES,
+    delay: float = 1.5,
+    check_text: bool = False,
+) -> CaseResult:
+    """Run a case once more after `first` failed or errored (`RECHECK`), noting the first try in the result.
+
+    The caller waits between the two tries. A case whose first try passed, was skipped or was blocked is
+    returned as it is, without another request.
+    """
+    if first.status not in RECHECK:
+        return first
+    r = run_case(adapter, case, mode=mode, fixtures=fixtures, delay=delay, check_text=check_text)
+    r.first_try = {"status": first.status, "message": first.message}
+    return r
 
 
 def matches(c: Candidate, case: TestCase) -> bool:
