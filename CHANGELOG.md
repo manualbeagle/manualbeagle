@@ -9,6 +9,10 @@ anything may change between minor versions.
 
 ### Changed
 
+- **Development dependencies are locked:** `uv.lock` holds the exact versions CI tests, each taken once its
+  release is 3 days old (`exclude-newer` in `pyproject.toml`), and Dependabot moves it forward weekly with the
+  same wait. `pip install -e ".[dev]"` still works; `uv sync --extra dev` gives the locked versions.
+
 - **The nightly live run shrugs off a site that was down for a moment:** a case that fails or errors is tried
   once more two minutes after the rest (`adapters test --recheck SECONDS`; a blocked case never is), and a case
   counts as broken, failing the run and opening the `live-adapters` issue, only when it also broke in the

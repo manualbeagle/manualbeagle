@@ -39,6 +39,10 @@ manualbeagle adapters list               # every adapter, its status and its tes
 manualbeagle find LG WM5700HVA --no-search
 ```
 
+CI installs the exact versions in `uv.lock` instead. To match it, with [uv](https://docs.astral.sh/uv/):
+`uv sync --extra dev`, then run the commands as `uv run pytest` and so on. The lock takes a release only once it
+is 3 days old, and Dependabot moves it forward weekly, by pull request.
+
 Optional: `pip install pre-commit` and `pre-commit install` run ruff on every commit, as CI does.
 
 ## Add a brand in 15 minutes
