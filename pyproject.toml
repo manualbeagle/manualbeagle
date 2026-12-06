@@ -79,6 +79,10 @@ packages = ["src/manualbeagle"]
 # git-ignored files (CLAUDE.local.md, .env, a library) never go in; these are tracked but not for the sdist.
 exclude = ["/.claude", "/CLAUDE.local.md", "/scripts"]
 
+[tool.uv]
+# uv.lock takes a release only once it is 3 days old; the lock is moved forward weekly, by pull request.
+exclude-newer = "3 days"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [

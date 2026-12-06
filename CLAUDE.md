@@ -37,6 +37,7 @@ docs/               architecture, adapters (schema), brands (generated), integra
 
 ```
 pip install -e ".[dev]"
+uv sync --extra dev                  # or: exactly the versions in uv.lock, which CI uses
 ruff check src tests                 # lint, including docstring rules (D) for src
 ruff format src tests                # format; CI runs ruff format --check
 pytest                               # offline: no network
