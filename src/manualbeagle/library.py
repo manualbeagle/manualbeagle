@@ -129,22 +129,34 @@ def ocr_available() -> bool:
 
 
 def ocr(path: Path) -> Path | None:
-    """OCR only the pages with no text (--skip-text). Returns the new file, or None when OCR isn't installed."""
+    """OCR the pages with no text (--skip-text); if the result still lacks text, OCR every page (--force-ocr).
+
+    A page can carry a text layer that is empty or junk (a scanner's blank layer, a broken font with no Unicode
+    map): --skip-text leaves such a page alone, so the PDF comes back with no more text than before. Then the whole
+    document is rasterized and OCRed instead, which replaces that layer. Returns the new file, or None when OCR
+    isn't installed or failed.
+    """
     command, tesseract = ocrmypdf_command(), tesseract_folder()
     if not command or not tesseract:
         return None
     out = path.with_suffix(".ocr.pdf")
     env = dict(os.environ, PATH=str(tesseract) + os.pathsep + os.environ.get("PATH", ""))
+    if _ocrmypdf(command, "--skip-text", path, out, env) and not needs_ocr(pdf_pages(out)):
+        return out
+    out.unlink(missing_ok=True)
+    return out if _ocrmypdf(command, "--force-ocr", path, out, env) else None
+
+
+def _ocrmypdf(command: str, mode: str, path: Path, out: Path, env: dict[str, str]) -> bool:
+    """Run OCRmyPDF on `path` into `out` with `mode` (--skip-text or --force-ocr). True when `out` was written."""
     r = subprocess.run(
         # --output-type pdf: plain PDF, not PDF/A, so Ghostscript isn't needed (OCRmyPDF 17 rasterizes with pypdfium).
-        [command, "--skip-text", "--output-type", "pdf", "--quiet", str(path), str(out)],
+        [command, mode, "--output-type", "pdf", "--quiet", str(path), str(out)],
         capture_output=True,
         timeout=1800,
         env=env,
     )
-    if r.returncode not in (0, 6) or not out.exists():  # 6: the file already had text
-        return None
-    return out
+    return r.returncode in (0, 6) and out.exists()  # 6: the file already had text
 
 
 def needs_ocr(pages: list[str]) -> bool:
