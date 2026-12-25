@@ -13,6 +13,11 @@ anything may change between minor versions.
   release is 3 days old (`exclude-newer` in `pyproject.toml`), and Dependabot moves it forward weekly with the
   same wait. `pip install -e ".[dev]"` still works; `uv sync --extra dev` gives the locked versions.
 
+- **Dependency updates merge themselves:** Dependabot opens one pull request a week for the Python packages, one for
+  the GitHub Actions and one for the container's base image, and each merges once CI passes. The maintainer is asked
+  only when one fails. Actions and base images wait until they are 7 days old, and CI now also builds the container
+  image and checks that it starts.
+
 - **The nightly live run shrugs off a site that was down for a moment:** a case that fails or errors is tried
   once more two minutes after the rest (`adapters test --recheck SECONDS`; a blocked case never is), and a case
   counts as broken, failing the run and opening the `live-adapters` issue, only when it also broke in the

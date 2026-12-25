@@ -1,2 +1,7 @@
-# Everything is reviewed by the maintainer.
+# Everything is reviewed by the maintainer, except a change to nothing but the files Dependabot moves (the last
+# match wins, and a path with no name after it has no owner). Its pull requests merge themselves once CI passes and
+# ask for a review only when something fails: .github/workflows/dependabot-merge.yml and ci.yml.
 * @sstangle73
+/.github/workflows/
+/Dockerfile
+/uv.lock
