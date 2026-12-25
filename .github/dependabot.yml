@@ -1,14 +1,34 @@
 version: 2
+# Each ecosystem's updates come as one weekly pull request, which merges itself once CI passes
+# (.github/workflows/dependabot-merge.yml). `cooldown` leaves a new release alone for its first days, time for a
+# broken or hijacked one to be noticed and pulled.
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    # A release is proposed once it is 3 days old, as exclude-newer in pyproject.toml asks of uv.lock.
+    cooldown:
+      default-days: 3
+    groups:
+      python-packages:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7 # longer: the release workflow's actions can publish
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: docker # the Dockerfile's base image
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Only a Python that ci.yml tests; raise this with its matrix and pyproject.toml's classifiers.
+      - dependency-name: python
+        versions: [">=3.15"]

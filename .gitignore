@@ -19,3 +19,7 @@ htmlcov/
 
 # Claude Code: personal notes for this checkout
 CLAUDE.local.md
+
+# Claude Code: worktrees from finished sessions and personal settings stay local
+.claude/worktrees/
+.claude/settings.local.json

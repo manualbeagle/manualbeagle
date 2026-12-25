@@ -23,12 +23,47 @@ jobs:
         # Every version pyproject.toml's classifiers name.
         python-version: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-      - run: pip install -e ".[dev]"
-      - run: ruff check src tests
-      - run: ruff format --check src tests
-      - run: pytest -q
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # Exactly the versions in uv.lock: a new release reaches the tests through a Dependabot PR that moves the lock.
+      - run: uv sync --locked --extra dev --python ${{ matrix.python-version }}
+      - run: uv run --no-sync ruff check src tests
+      - run: uv run --no-sync ruff format --check src tests
+      - run: uv run --no-sync pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t manualbeagle:check .
+      - name: The image starts and answers
+        run: |
+          docker run -d --name mb -p 127.0.0.1:8765:8765 -e MANUALBEAGLE_WEB_TOKEN=check manualbeagle:check
+          for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8765/healthz && break; sleep 1; done
+          curl -fs http://127.0.0.1:8765/healthz
+          docker exec mb python -c "from manualbeagle.library import ocr_available; assert ocr_available(), 'no OCR'"
+          echo "✓ the image serves /healthz and has OCR"
+      - name: Container log
+        if: always()
+        run: docker logs mb || true
+
+  # Dependabot's pull requests merge themselves (dependabot-merge.yml), so nobody is told about one unless it fails.
+  ask:
+    name: Ask for a review of a failed update
+    needs: [test, image]
+    if: failure() && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWERS: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/requested_reviewers
+        run: gh api --method POST "$REVIEWERS" -f "reviewers[]=sstangle73" --silent

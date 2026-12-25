@@ -6,7 +6,8 @@ so it reads without colour.
 The nightly live run (`.github/workflows/live-adapters.yml`) adds two things from the results that
 `manualbeagle adapters test --live --json FILE` writes: a scoreboard with a *Live* column
 (`scoreboard --live FILE`), and `breakage()`, the Markdown report of every case that failed against the real
-site, which becomes the "Live adapters" issue.
+site, which becomes the "Live adapters" issue. Given the run before's results, `breakage()` counts only the cases
+that broke in both runs, so a site that was down for a night doesn't open an issue.
 """
 
 from __future__ import annotations
@@ -143,16 +144,58 @@ def build(reg: Registry | None = None, live: list[dict] | None = None, live_when
     return head + "\n".join(rows) + "\n"
 
 
-def breakage(results: list[dict], reg: Registry | None = None, run_url: str = "") -> tuple[str, int]:
-    """A Markdown report of every case that broke in a live run, and how many broke.
+def _case_key(r: dict) -> tuple:
+    """What identifies a test case across runs: its adapter, model and year."""
+    return (r["adapter"], r["model"], r.get("year"))
+
+
+def _adapter_title(reg: Registry, aid: str) -> str:
+    """An adapter's brand, id and status for a report heading, or just the id if it's no longer registered."""
+    try:
+        a = reg.get(aid)
+    except KeyError:
+        return f"`{aid}`"
+    return f"{a.brand} (`{aid}`, {STATUS[a.spec.status]})"
+
+
+def _case_line(status: str, model: str, year: int | None, message: str) -> str:
+    """One case as report text: its status glyph and word, the model and the message, site text in code spans."""
+    return f"{GLYPHS.get(status, '?')} {status}: {_code(_label(model, year))}: {_code(message)}"
+
+
+def breakage(
+    results: list[dict],
+    reg: Registry | None = None,
+    run_url: str = "",
+    previous: list[dict] | None = None,
+) -> tuple[str, int]:
+    """A Markdown report of every case that broke in a live run, and how many of them count as broken.
 
     A case is broken when it failed, errored or was blocked (`testing.BROKEN`); skipped cases and passes are
     left out. The report groups cases by adapter, with the top results it found, so whoever picks it up can
     start from `manualbeagle adapters test <id> --live -v`. Everything that came from a site (titles, URLs,
     messages) is in code spans (`_code()`), since the report becomes a public GitHub issue.
+
+    Args:
+        results: the run's results (`load_results()`).
+        reg: the adapters (default: the built-in ones), for the brand names in headings.
+        run_url: a link to the run, for the first line.
+        previous: the results of the run before. With them, a broken case counts only when it broke in that run
+            too; one that broke in this run only is listed under *Watching* and not counted, since a site that
+            was down for a night passes again by itself. Without them, every broken case counts.
+
+    Cases that passed on a second try (`adapters test --recheck`, which sets `first_try`) are listed as well, so a
+    site that keeps needing one stays visible.
     """
     reg = reg or Registry()
     broken = [r for r in results if r["status"] in BROKEN]
+    if previous is None:
+        counted, watched = broken, []
+    else:
+        before = {_case_key(r) for r in previous if r["status"] in BROKEN}
+        counted = [r for r in broken if _case_key(r) in before]
+        watched = [r for r in broken if _case_key(r) not in before]
+    second = [r for r in results if r["status"] == "pass" and r.get("first_try")]
     ran = [r for r in results if r["status"] not in ("skip", "no-fixture")]
     when = date.today().isoformat()
     lines = [f"Live adapter run of {when}: **{len(ran) - len(broken)} of {len(ran)} cases passed**"]
@@ -161,30 +204,57 @@ def breakage(results: list[dict], reg: Registry | None = None, run_url: str = ""
     lines[0] += "."
     if not broken:
         lines += ["", "✓ Every case that ran passed."]
-        return "\n".join(lines) + "\n", 0
-    lines += [
-        "",
-        "Each ✗ is a test case that no longer finds what its YAML expects on the maker's live site. A site that",
-        "was down for one night passes again by itself; one that changed needs its adapter fixed and its fixtures",
-        "re-recorded (CONTRIBUTING.md, *Tests*). Start with `manualbeagle adapters test <id> --live -v`.",
-    ]
+    elif not counted:
+        lines += ["", "✓ Nothing broke in both this run and the one before it."]
+    elif previous is None:
+        lines += [
+            "",
+            "Each ✗ is a test case that no longer finds what its YAML expects on the maker's live site. A site that",
+            "was down for one night passes again by itself; one that changed needs its adapter fixed and its fixtures",
+            "re-recorded (CONTRIBUTING.md, *Tests*). Start with `manualbeagle adapters test <id> --live -v`.",
+        ]
+    else:
+        lines += [
+            "",
+            "Each ✗ is a test case that didn't find what its YAML expects on the maker's live site, in this run and",
+            "the one before it. A site that changed needs its adapter fixed and its fixtures re-recorded",
+            "(CONTRIBUTING.md, *Tests*). Start with `manualbeagle adapters test <id> --live -v`.",
+        ]
     by_adapter: dict[str, list[dict]] = {}
-    for r in broken:
+    for r in counted:
         by_adapter.setdefault(r["adapter"], []).append(r)
     for aid in sorted(by_adapter):
-        try:
-            a = reg.get(aid)
-            title = f"{a.brand} (`{aid}`, {STATUS[a.spec.status]})"
-        except KeyError:
-            title = f"`{aid}`"
-        lines += ["", f"### {title}", ""]
+        lines += ["", f"### {_adapter_title(reg, aid)}", ""]
         for r in by_adapter[aid]:
-            lines.append(
-                f"- {GLYPHS[r['status']]} {r['status']}: {_code(_label(r['model'], r.get('year')))}: "
-                f"{_code(r['message'])}"
-            )
+            lines.append(f"- {_case_line(r['status'], r['model'], r.get('year'), r['message'])}")
             for c in r.get("top", []):
                 lines.append(
                     f"  - {c['score']:>3} {c['kind'] or '?'}: {_code(c['title'], 70)} {_code(c['url'])}"
                 )
-    return "\n".join(lines) + "\n", len(broken)
+    if watched:
+        lines += [
+            "",
+            "### ▲ Watching: broke in this run only",
+            "",
+            "These broke in this run but not in the one before it, so they aren't counted yet. A site that was down",
+            "for a night passes again by itself; a case that breaks again in the next run counts as broken.",
+            "",
+        ]
+        for r in sorted(watched, key=_case_key):
+            title = _adapter_title(reg, r["adapter"])
+            lines.append(f"- {title}: {_case_line(r['status'], r['model'], r.get('year'), r['message'])}")
+    if second:
+        lines += [
+            "",
+            "### ⟳ Passed on the second try",
+            "",
+            "These failed or errored, then passed when tried once more a few minutes later.",
+            "",
+        ]
+        for r in sorted(second, key=_case_key):
+            first = r["first_try"]
+            lines.append(
+                f"- {_adapter_title(reg, r['adapter'])}: {_code(_label(r['model'], r.get('year')))}, first try "
+                f"{GLYPHS.get(first['status'], '?')} {first['status']}: {_code(first['message'])}"
+            )
+    return "\n".join(lines) + "\n", len(counted)

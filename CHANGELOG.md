@@ -7,6 +7,26 @@ anything may change between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **Development dependencies are locked:** `uv.lock` holds the exact versions CI tests, each taken once its
+  release is 3 days old (`exclude-newer` in `pyproject.toml`), and Dependabot moves it forward weekly with the
+  same wait. `pip install -e ".[dev]"` still works; `uv sync --extra dev` gives the locked versions.
+
+- **Dependency updates merge themselves:** Dependabot opens one pull request a week for the Python packages, one for
+  the GitHub Actions and one for the container's base image, and each merges once CI passes. The maintainer is asked
+  only when one fails. Actions and base images wait until they are 7 days old, and CI now also builds the container
+  image and checks that it starts.
+
+- **The nightly live run shrugs off a site that was down for a moment:** a case that fails or errors is tried
+  once more two minutes after the rest (`adapters test --recheck SECONDS`; a blocked case never is), and a case
+  counts as broken, failing the run and opening the `live-adapters` issue, only when it also broke in the
+  previous scheduled run (`adapters report --previous FILE`). The report lists the others under *Watching*, and
+  the cases that passed on the second try, so a flaky site stays visible. `adapters test --json` gains
+  `first_try`.
+
+## [0.2.0] - 2026-11-22
+
 ### Added
 
 - **Approved maintenance can become a recurring Donetick chore:** with `[maintenance] target = "donetick"` and a
@@ -19,6 +39,19 @@ anything may change between minor versions.
   `filed_in` and `donetick_chore` (added to an existing library by itself). See
   [docs/integrations/donetick.md](docs/integrations/donetick.md).
 - **`tzdata` on Windows,** for the chores' time zones (Windows has no time zone database of its own).
+- **Adapters for Netgate and Synology,** and link-only adapters that tell the search and the ranking which sites
+  are the maker's for Ubiquiti, GL.iNet, Intel, HP, Starlink, Kidde, Yaesu, Radioddity, Powerwerx, Streamlight,
+  Southwire, Twinkly, Seeed and Razer.
+
+### Fixed
+
+- **AlorAir's downloads,** which moved to files.alorair.com.
+- **A PDF with no English** (when English was asked for) fails the text check, even from an adapter whose family
+  manuals are trusted. A multilingual manual with an English section still passes.
+- **Social posts and videos** are link-only and rank last, and a manual mirror's PDF no longer outranks a direct
+  one. Two more mirrors are recognised.
+- **Three-character models** such as FH-2 are recognised where they stand on their own.
+- **The web search goes on to the maker's site** when its first query found only someone else's PDF.
 
 ## [0.1.0] - 2026-11-05
 
@@ -165,5 +198,6 @@ The first release, on PyPI (`pip install manualbeagle`) and as the image `ghcr.i
   tab, and the web UI's footer has a "☕ Support it" link. The design notes (`docs/design.html`) left the
   repository.
 
-[Unreleased]: https://github.com/manualbeagle/manualbeagle/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/manualbeagle/manualbeagle/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/manualbeagle/manualbeagle/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/manualbeagle/manualbeagle/releases/tag/v0.1.0

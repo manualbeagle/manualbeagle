@@ -369,13 +369,27 @@ Finally run `ruff check src tests`, `ruff format src tests` and `pytest`, then r
 sites each night, with the same commands you can run yourself:
 
 ```
-manualbeagle adapters test --live --json live.json            # every case live; results as JSON as well
+manualbeagle adapters test --live --recheck 120 --json live.json   # every case live; results as JSON as well
 manualbeagle adapters scoreboard --live live.json --write live-brands.md   # brands.md with a Live column
-manualbeagle adapters report live.json --write report.md       # what broke, as Markdown; exit 1 if anything did
+manualbeagle adapters report live.json --previous previous/live.json --write report.md   # what broke; exit 1 if anything did
 ```
 
 `--json` writes one object per case: `adapter`, `model`, `year`, `status` (`pass`, `fail`, `blocked`, `error`,
-`skip`, `no-fixture`), `message`, and `top`, the three best results (`score`, `kind`, `title`, `url`). A case is
-**broken** when its status is `fail`, `error` or `blocked`. The run's summary page shows the report and the live
-scoreboard, and a scheduled run keeps one GitHub issue labelled `live-adapters` current: opened when something
-breaks, updated each night it stays broken, and closed when every case passes again.
+`skip`, `no-fixture`), `message`, `first_try` (see below, otherwise `null`), and `top`, the three best results
+(`score`, `kind`, `title`, `url`). A case is **broken** when its status is `fail`, `error` or `blocked`.
+
+Two guards keep a site that was down for a moment, or answered once with an empty page, from being reported as a
+broken adapter:
+
+- **`--recheck SECONDS`** (live and recording runs): once every case has run, wait that long, then run each case
+  that failed or errored once more. The second try is the result, and `first_try` holds the first one's `status`
+  and `message`. A `blocked` case is never tried again, and nothing is tried a third time.
+- **`report --previous FILE`**: the results of the run before. A broken case counts (in the report's sections,
+  the `broken` count and the exit code) only when it broke in that run too; one that broke in this run only is
+  listed under *Watching*. Without `--previous`, every broken case counts.
+
+The report also lists the cases that passed on the second try, so a site that keeps needing one stays visible.
+The run's summary page shows the report and the live scoreboard, and a scheduled run keeps one GitHub issue
+labelled `live-adapters` current: opened when a case counts as broken, updated each night one does, and closed
+when none does. The workflow takes the previous results from the latest finished scheduled run; if it can't
+(the first run, or results older than their 30 days), every broken case counts.
