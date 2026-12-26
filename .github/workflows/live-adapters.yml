@@ -53,7 +53,7 @@ jobs:
     outputs:
       broken: ${{ steps.report.outputs.broken }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -112,7 +112,7 @@ jobs:
             echo '## Live scoreboard'
             sed -n '/^| Brand /,$p' live-brands.md
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: live-adapters

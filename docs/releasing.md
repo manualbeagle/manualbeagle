@@ -27,7 +27,9 @@ its image isn't tagged `latest`.
    of Conduct point to it), secret scanning and push protection, and Dependabot alerts. Under Settings > Rules,
    protect `main` (pull requests, with the CI checks passing) and add a tag rule for `v*` so only maintainers
    can push release tags. Under Settings > Actions > General, keep the default `GITHUB_TOKEN` permissions
-   read-only: each workflow asks for what it needs.
+   read-only: each workflow asks for what it needs. Dependabot's pull requests merge themselves once the required
+   checks pass: under Settings > General, turn on "Allow auto-merge", and require all of `ci.yml`'s `test` and
+   `image` jobs in the `main` rule, since only required checks hold a merge back.
 3. **PyPI.** Sign in to PyPI and add a *pending publisher* (Your account > Publishing): project `manualbeagle`,
    owner `manualbeagle`, repository `manualbeagle`, workflow `release.yml`, environment `pypi`. No API token is
    stored anywhere: GitHub Actions proves who it is with OpenID Connect.
