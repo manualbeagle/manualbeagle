@@ -25,6 +25,14 @@ anything may change between minor versions.
   the cases that passed on the second try, so a flaky site stays visible. `adapters test --json` gains
   `first_try`.
 
+- **Brother and Reolink are now `blocked`:** support.brother.com (since 2026-12-21) and support.reolink.com (since
+  2026-12-25) refuse automated requests. A lookup still asks each site once, then falls back to web search.
+
+### Fixed
+
+- **GE Appliances finds its manuals again:** GE moved its PDFs from images.salsify.com to
+  products-salsify.geappliances.com, so every lookup came back empty.
+
 ## [0.2.0] - 2026-11-22
 
 ### Added

@@ -245,7 +245,7 @@ meets every key that is set.
 | `link_only` | bool, none | be link-only (`true`) or downloadable (`false`). |
 
 ```yaml
-expect: {kind: owners_manual, url_contains: images.salsify.com, text_contains: FCM7SKWW, min_results: 2}
+expect: {kind: owners_manual, url_contains: products-salsify.geappliances.com, text_contains: FCM7SKWW, min_results: 2}
 ```
 
 ## A Python adapter

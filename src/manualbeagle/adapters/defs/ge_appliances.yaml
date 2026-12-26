@@ -1,22 +1,23 @@
 # GE Appliances (US): GE, GE Profile, Café, Monogram, Haier and Hotpoint.
 # Site: products.geappliances.com/appliance/gea-specs/<MODEL> redirects to the model's product page on
 # www.geappliances.com, whose embedded product data lists documents as {"name": "Documents_<n>_<label>",
-# "value": "<url>"} pairs (escaped JSON in the page), with the PDFs on images.salsify.com.
+# "value": "<url>"} pairs (escaped JSON in the page), with the PDFs on products-salsify.geappliances.com
+# (images.salsify.com until December 2026; both are accepted).
 # Known gaps: a discontinued model's spec page may 404; parts lists aren't in the product data.
-# Last verified: 2026-11-03.
+# Last verified: 2026-12-25.
 brand: GE Appliances
 aliases: [GE, General Electric, GE Profile, Café, Cafe, Monogram, Hotpoint, Haier]
-domains: [geappliances.com, products.geappliances.com, images.salsify.com]
+domains: [geappliances.com, products.geappliances.com, products-salsify.geappliances.com, images.salsify.com]
 status: works
 categories: [refrigerators, freezers, laundry, ranges, dishwashers, air conditioners, water heaters]
 manual_page: https://products.geappliances.com/appliance/gea-specs/{model_path}
 notes: >-
   The product page's embedded document list (Use and Care Manual, Installation Instructions, Quick Specs,
-  Energy Guide, Warranty) on images.salsify.com.
+  Energy Guide, Warranty) on products-salsify.geappliances.com.
 search:
   - url: https://products.geappliances.com/appliance/gea-specs/{model_path}
     format: regex
-    results: 'Documents_\d+_(?P<label>[^"\\]+)\\*"\s*,\s*\\*"value\\*"\s*:\s*\\*"(?P<url>https://images\.salsify\.com/[^"\\]+?\.pdf)'
+    results: 'Documents_\d+_(?P<label>[^"\\]+)\\*"\s*,\s*\\*"value\\*"\s*:\s*\\*"(?P<url>https://(?:products-salsify\.geappliances|images\.salsify)\.com/[^"\\]+?\.pdf)'
     fields: {url: url, title: '=GE {label}', kind: label}
 kinds:
   Use and Care Manual: owners_manual
@@ -29,7 +30,7 @@ kinds:
 tests:
   - model: FCM7SKWW
     note: 7.0 cu ft chest freezer
-    expect: {kind: owners_manual, url_contains: images.salsify.com}
+    expect: {kind: owners_manual, url_contains: products-salsify.geappliances.com}
   - model: GTW465ASNWW
     note: top-load washer
     expect: {kind: owners_manual}

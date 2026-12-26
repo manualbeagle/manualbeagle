@@ -6,7 +6,10 @@ lang=en&prod=<key> then lists the manuals, each a PDF on download.brother.com wi
 
 Known gaps: the full user's guide is often an online HTML guide, not a PDF, so the quick setup guide may be the best
 PDF; generic guides shared by every model (BRAdmin, driver and licensing documents) are left out.
-Last verified: 2026-11-03.
+Blocked: since 2026-12-21 support.brother.com answers automated requests with HTTP 403 (Akamai, "Access Denied"), which
+we don't get around. A lookup still asks once, so it works again by itself if Brother stops, and otherwise falls back
+to web search. The `skip` on the test cases in defs/brother.yaml comes off then.
+Last verified: 2026-12-25 (blocked).
 """
 
 from __future__ import annotations
