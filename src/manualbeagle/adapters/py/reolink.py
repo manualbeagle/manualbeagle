@@ -9,7 +9,10 @@ reolink.com). Exact name matches are tried first, then up to two products whose 
 Known gaps: Reolink's user manuals are shared by product family (Reolink_Wireless_Camera_User_Manual.pdf covers
 the D340W and the E1 Outdoor Pro), so they don't name the model; some products, such as the RLC-810A, have no
 support page (Not Found) and fall back to web search; quick start guides on the download centre aren't read.
-Last verified: 2026-11-03.
+Blocked: since 2026-12-25 support.reolink.com answers automated requests with a Cloudflare challenge (HTTP 403), which
+we don't get around. A lookup still asks once, so it works again by itself if Reolink stops, and otherwise falls back
+to web search. The `skip` on the test cases in defs/reolink.yaml comes off then.
+Last verified: 2026-12-25 (blocked).
 """
 
 from __future__ import annotations
