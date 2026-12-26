@@ -7,6 +7,12 @@ anything may change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **OCR no longer gives up on a PDF with an empty or junk text layer:** `--skip-text` leaves such pages alone, so
+  the manual came back with no text and was still marked as OCRed. When the first run leaves the document still
+  short of text, OCR runs again with `--force-ocr`, which rasterizes every page and replaces that layer.
+
 ### Changed
 
 - **Development dependencies are locked:** `uv.lock` holds the exact versions CI tests, each taken once its

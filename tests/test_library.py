@@ -1,5 +1,6 @@
 """The library end to end, offline: a generated PDF goes in, comes out searchable by page, and exports to a folder."""
 
+import subprocess
 from pathlib import Path
 
 from manualbeagle.http import Response
@@ -96,6 +97,41 @@ def test_ocr_only_when_pages_lack_text(monkeypatch, tmp_path):
     monkeypatch.setattr(library, "ocrmypdf_command", lambda: None)
     assert library.ocr(tmp_path / "x.pdf") is None  # no OCRmyPDF installed: skip OCR, keep the PDF as it is
     assert not library.ocr_available()
+
+
+def test_ocr_forces_when_skip_text_leaves_no_text(monkeypatch, tmp_path):
+    """A PDF whose pages carry an empty or junk text layer: --skip-text leaves them, so OCR runs again with
+    --force-ocr. A PDF that --skip-text fixes is OCRed once."""
+    from manualbeagle import library
+
+    src = tmp_path / "m.pdf"
+    src.write_bytes(make_pdf(["", ""]))
+    monkeypatch.setattr(library, "ocrmypdf_command", lambda: "ocrmypdf")
+    monkeypatch.setattr(library, "tesseract_folder", lambda: tmp_path)
+    modes = []
+
+    def fake_run(args, **kwargs):
+        modes.append(args[1])
+        text = "Page with plenty of words read by OCR" if args[1] == fixed_by else ""
+        Path(args[-1]).write_bytes(make_pdf([text, text]))
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(library.subprocess, "run", fake_run)
+    fixed_by = "--force-ocr"  # the junk layer: --skip-text changes nothing
+    out = library.ocr(src)
+    assert modes == ["--skip-text", "--force-ocr"] and out and not library.needs_ocr(library.pdf_pages(out))
+    modes.clear()
+    fixed_by = "--skip-text"  # pages with no text layer at all: one run is enough
+    assert library.ocr(src) and modes == ["--skip-text"]
+    modes.clear()
+    fixed_by = None  # nothing helps: the forced run's file is still returned
+    assert library.ocr(src) and modes == ["--skip-text", "--force-ocr"]
+
+    def failing_run(args, **kwargs):
+        return subprocess.CompletedProcess(args, 2)
+
+    monkeypatch.setattr(library.subprocess, "run", failing_run)
+    assert library.ocr(src) is None
 
 
 def test_ocr_finds_tesseract_in_its_windows_folder(monkeypatch, tmp_path):
