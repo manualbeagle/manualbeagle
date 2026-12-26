@@ -7,11 +7,7 @@ anything may change between minor versions.
 
 ## [Unreleased]
 
-### Fixed
-
-- **OCR no longer gives up on a PDF with an empty or junk text layer:** `--skip-text` leaves such pages alone, so
-  the manual came back with no text and was still marked as OCRed. When the first run leaves the document still
-  short of text, OCR runs again with `--force-ocr`, which rasterizes every page and replaces that layer.
+## [0.3.0] - 2026-12-25
 
 ### Changed
 
@@ -31,10 +27,16 @@ anything may change between minor versions.
   the cases that passed on the second try, so a flaky site stays visible. `adapters test --json` gains
   `first_try`.
 
+- **The container image runs Python 3.13,** up from 3.12. The package still supports 3.12 to 3.14.
+
 - **Brother and Reolink are now `blocked`:** support.brother.com (since 2026-12-21) and support.reolink.com (since
   2026-12-25) refuse automated requests. A lookup still asks each site once, then falls back to web search.
 
 ### Fixed
+
+- **OCR no longer gives up on a PDF with an empty or junk text layer:** `--skip-text` leaves such pages alone, so
+  the manual came back with no text and was still marked as OCRed. When the first run leaves the document still
+  short of text, OCR runs again with `--force-ocr`, which rasterizes every page and replaces that layer.
 
 - **GE Appliances finds its manuals again:** GE moved its PDFs from images.salsify.com to
   products-salsify.geappliances.com, so every lookup came back empty.
@@ -212,6 +214,7 @@ The first release, on PyPI (`pip install manualbeagle`) and as the image `ghcr.i
   tab, and the web UI's footer has a "☕ Support it" link. The design notes (`docs/design.html`) left the
   repository.
 
-[Unreleased]: https://github.com/manualbeagle/manualbeagle/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/manualbeagle/manualbeagle/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/manualbeagle/manualbeagle/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/manualbeagle/manualbeagle/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/manualbeagle/manualbeagle/releases/tag/v0.1.0
